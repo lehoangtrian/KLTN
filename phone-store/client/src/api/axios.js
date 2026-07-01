@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const instance = axios.create({ baseURL: import.meta.env.VITE_API_URL });
+const instance = axios.create({ baseURL: import.meta.env.VITE_API_URL, withCredentials: true });
 
 
 let refreshPromise = null;
@@ -26,15 +26,15 @@ instance.interceptors.response.use(
       original._retry = true;
       try {
         const user = JSON.parse(localStorage.getItem('user') || 'null');
-        if (user?.refreshToken) {
+        if (user) {
 
           if (!refreshPromise) {
             refreshPromise = axios
-              .post(`${import.meta.env.VITE_API_URL}/auth/refresh-token`, { refreshToken: user.refreshToken })
+              .post(`${import.meta.env.VITE_API_URL}/auth/refresh-token`, {}, { withCredentials: true })
               .finally(() => { refreshPromise = null; });
           }
           const { data } = await refreshPromise;
-          const updated = { ...user, accessToken: data.data.accessToken, refreshToken: data.data.refreshToken };
+          const updated = { ...user, accessToken: data.data.accessToken };
           localStorage.setItem('user', JSON.stringify(updated));
           original.headers.Authorization = `Bearer ${data.data.accessToken}`;
           return instance(original);

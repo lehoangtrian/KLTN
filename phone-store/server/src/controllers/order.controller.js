@@ -83,6 +83,10 @@ const createOrder = async (req, res, next) => {
     if (couponCode) {
       couponDoc = await Coupon.findOne({ code: couponCode.toUpperCase(), isActive: true });
 
+      if (couponDoc?.allowedUserId && couponDoc.allowedUserId.toString() !== req.user._id.toString()) {
+        return error(res, 'Mã giảm giá này không dành cho bạn', 403);
+      }
+
       if (couponDoc?.userType === 'new') {
         const prevOrders = await Order.countDocuments({
           userId: req.user._id,
@@ -90,6 +94,12 @@ const createOrder = async (req, res, next) => {
         });
         if (prevOrders > 0) {
           return error(res, 'Mã này chỉ dành cho khách hàng mua lần đầu', 400);
+        }
+      } else if (couponDoc && couponDoc.userType !== 'all') {
+        const TIER_RANK = { bronze: 0, silver: 1, gold: 2, platinum: 3 };
+        const userTier = req.user?.memberTier || 'bronze';
+        if ((TIER_RANK[userTier] ?? 0) < (TIER_RANK[couponDoc.userType] ?? 0)) {
+          return error(res, `Mã này yêu cầu hạng thành viên ${couponDoc.userType} trở lên`, 400);
         }
       }
     }

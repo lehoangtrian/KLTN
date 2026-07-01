@@ -52,7 +52,10 @@ async function callPythonBot(text, userToken, sessionId) {
   try {
     const res = await fetch(BOT_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(process.env.BOT_INTERNAL_KEY ? { 'X-Internal-Key': process.env.BOT_INTERNAL_KEY } : {}),
+      },
       body: JSON.stringify({ text, user_token: userToken || null, session_id: String(sessionId) }),
       signal: controller.signal,
     });

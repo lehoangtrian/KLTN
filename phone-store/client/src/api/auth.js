@@ -7,7 +7,7 @@ export const resendOTP = (data) => api.post('/auth/resend-otp', data);
 export const forgotPassword = (data) => api.post('/auth/forgot-password', data);
 export const resetPassword = (data) => api.post('/auth/reset-password', data);
 export const getMe = () => api.get('/auth/me');
-export const logout = (refreshToken) => api.post('/auth/logout', { refreshToken });
+export const logout = () => api.post('/auth/logout');
 
 
 export const authGoogle = (credential) => api.post('/auth/google', { credential });

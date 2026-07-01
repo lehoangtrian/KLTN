@@ -1,22 +1,4 @@
-# ============================================================
-# PhoneStore Chatbot — Fine-tuning trên Google Colab
-# Model: Qwen2.5-3B-Instruct  |  Method: QLoRA (4-bit)
-# Thời gian: ~30-60 phút trên Colab T4 (GPU miễn phí)
-#
-# HƯỚNG DẪN:
-# 1. Mở Google Colab: colab.research.google.com
-# 2. Runtime → Change runtime type → GPU (T4)
-# 3. Upload file này + bot/data/train.jsonl lên Colab
-# 4. Chạy từng cell theo thứ tự
-# ===============================
-# =============================
 
-# CELL 1
-# !pip install "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git" -q
-# !pip install datasets -q
-# print("Done!")
-
-# CELL 2
 import unsloth
 from unsloth import FastLanguageModel
 import torch
@@ -35,7 +17,6 @@ model, tokenizer = FastLanguageModel.from_pretrained(
 print("Model loaded:", model.config.model_type)
 print("VRAM used:", round(torch.cuda.memory_allocated() / 1e9, 2), "GB")
 
-# CELL 3
 model = FastLanguageModel.get_peft_model(
     model,
     r=16,                         # LoRA rank — 16 là cân bằng tốt
@@ -53,7 +34,6 @@ model = FastLanguageModel.get_peft_model(
 )
 print("LoRA params:", sum(p.numel() for p in model.parameters() if p.requires_grad))
 
-# CELL 4
 from datasets import load_dataset
 
 DATASET_FILE = "train_real.jsonl"
@@ -65,7 +45,6 @@ sample_text = dataset[0]["text"]
 assert "<|im_start|>system" in sample_text, "Dataset format sai, kiểm tra lại file jsonl"
 print("Sample formatted:\n", sample_text[:300], "...\n")
 
-# CELL 5: Training
 from trl import SFTTrainer, SFTConfig
 from unsloth import is_bfloat16_supported
 
@@ -101,7 +80,6 @@ trainer_stats = trainer.train()
 print(f"\nTraining done! Time: {trainer_stats.metrics['train_runtime']:.0f}s")
 print(f"Loss cuoi: {trainer_stats.metrics['train_loss']:.4f}")
 
-# CELL 6: Test nhanh
 FastLanguageModel.for_inference(model)
 
 SYSTEM_PROMPT = """Bạn là trợ lý AI của PhoneStore - cửa hàng điện thoại uy tín tại Việt Nam.
@@ -144,12 +122,10 @@ outputs = model.generate(
 response = tokenizer.decode(outputs[0][inputs.shape[1]:], skip_special_tokens=True)
 print("BOT:", response)
 
-# CELL 7
 model.save_pretrained("phonestore-lora")
 tokenizer.save_pretrained("phonestore-lora")
 print("Saved LoRA adapter to phonestore-lora/")
 
-# CELL 8: Export GGUF (chạy với Ollama)
 model.save_pretrained_gguf(
     "phonestore-bot",
     tokenizer,
@@ -159,7 +135,6 @@ import glob
 gguf_files = glob.glob("phonestore-bot/**/*.gguf", recursive=True)
 print("GGUF files:", gguf_files)
 
-# CELL 9: 
 from google.colab import drive
 import shutil, os, glob
 
@@ -168,7 +143,6 @@ drive.mount("/content/drive", force_remount=True)  # sẽ hiện popup xác th�
 dest = "/content/drive/MyDrive/phonestore-bot"
 os.makedirs(dest, exist_ok=True)
 
-# Tìm GGUF trong tất cả subfolder
 gguf_candidates = glob.glob("**/*.gguf", recursive=True)
 print("Tìm thấy:", gguf_candidates)
 
@@ -181,7 +155,6 @@ print(f"Copying {gguf_src} → {gguf_dst} ...")
 shutil.copy(gguf_src, gguf_dst)
 print(f"✅ Done! File đã lưu tại Google Drive: {gguf_dst}")
 
-# ── CELL 10: Hướng dẫn sau khi train ────────────────────────
 print("""
 ============================================================
 BUOC TIEP THEO (tren may tinh cua ban):
@@ -204,12 +177,9 @@ BUOC TIEP THEO (tren may tinh cua ban):
 ============================================================
 
 Tóm tắt cách khởi động bot:
-# 1. Đảm bảo Ollama đang chạy (thường tự chạy nền nếu đã cài app Ollama)
 ollama list   # phải thấy "phonestore-bot"
 
-# 2. Vào thư mục bot, chạy server
 cd phone-store/bot
 python main.py
-# hoặc: uvicorn main:app --reload --port 8000
 
 """)

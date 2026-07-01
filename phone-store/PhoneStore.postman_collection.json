@@ -8,7 +8,6 @@
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:5000/api" },
     { "key": "accessToken", "value": "" },
-    { "key": "refreshToken", "value": "" },
     { "key": "otpCode", "value": "" },
     { "key": "orderId", "value": "" },
     { "key": "productSlug", "value": "iphone-15-pro-max" },
@@ -55,7 +54,6 @@
                   "const res = pm.response.json();",
                   "if (res.data) {",
                   "  pm.collectionVariables.set('accessToken', res.data.accessToken);",
-                  "  pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
                   "  console.log('✅ Verified! Token saved.');",
                   "}"
                 ]
@@ -82,7 +80,6 @@
                   "const res = pm.response.json();",
                   "if (res.data) {",
                   "  pm.collectionVariables.set('accessToken', res.data.accessToken);",
-                  "  pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
                   "  console.log('✅ Token saved');",
                   "}"
                 ]
@@ -109,7 +106,6 @@
                   "const res = pm.response.json();",
                   "if (res.data) {",
                   "  pm.collectionVariables.set('accessToken', res.data.accessToken);",
-                  "  pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
                   "  console.log('✅ Admin token saved');",
                   "}"
                 ]
@@ -150,11 +146,8 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/auth/refresh-token",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
-            }
+            "description": "Refresh token được gửi tự động qua httpOnly cookie (cần bật 'Send cookies automatically' trong Postman).",
+            "header": [{ "key": "Content-Type", "value": "application/json" }]
           }
         },
         {

@@ -152,12 +152,17 @@ const getMyWithdrawals = async (req, res, next) => {
 
 
 
+const ADMIN_TOPUP_MAX = 50_000_000;
+
 const adminTopup = async (req, res, next) => {
   try {
     const { userId, amount, description } = req.body;
     const topupAmount = Number(amount);
     if (!userId || !amount || isNaN(topupAmount) || topupAmount <= 0) {
       return error(res, 'userId và amount hợp lệ là bắt buộc', 400);
+    }
+    if (topupAmount > ADMIN_TOPUP_MAX) {
+      return error(res, `Số tiền nạp tối đa mỗi lần là ${ADMIN_TOPUP_MAX.toLocaleString('vi-VN')}đ`, 400);
     }
 
     const user = await User.findByIdAndUpdate(
@@ -172,7 +177,7 @@ const adminTopup = async (req, res, next) => {
       type: 'topup',
       amount: topupAmount,
       balanceAfter: user.walletBalance,
-      description: description || 'Nạp ví bởi admin',
+      description: `${description || 'Nạp ví bởi admin'} (admin: ${req.user.name || req.user.email || req.user._id})`,
     });
 
     return success(res, { data: { balance: user.walletBalance } },

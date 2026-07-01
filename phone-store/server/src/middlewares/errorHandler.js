@@ -25,7 +25,7 @@ const errorHandler = (err, req, res, next) => {
     return res.status(401).json({ success: false, message: 'Token đã hết hạn' });
   }
 
-  res.status(err.status || 500).json({
+  res.status(err.statusCode || err.status || 500).json({
     success: false,
     message: err.message || 'Lỗi máy chủ nội bộ',
   });

@@ -873,7 +873,7 @@ const updateReturnRequest = async (req, res, next) => {
     if (refundMethod)               update.refundMethod = refundMethod;
     if (refundRef)                   update.refundRef = refundRef;
 
-    if (status === 'completed') {
+    if (status === 'completed' && prevStatus !== 'completed') {
 
       try {
         update.resolvedAt = new Date();

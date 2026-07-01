@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { logout as apiLogout } from '../api/auth';
+import { disconnectSocket } from '../utils/socketInstance';
 
 const AuthContext = createContext(null);
 
@@ -28,7 +29,8 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     const saved = JSON.parse(localStorage.getItem('user') || 'null');
-    if (saved?.refreshToken) apiLogout(saved.refreshToken).catch(() => { });
+    if (saved) apiLogout().catch(() => { });
+    disconnectSocket();
     setUser(null);
     localStorage.removeItem('user');
   };

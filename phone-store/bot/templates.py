@@ -9,13 +9,11 @@ from intent import filter_exact_match
 
 _BRANDS = ["iphone", "samsung", "xiaomi", "oppo", "vivo", "realme", "pixel", "oneplus", "nokia", "motorola"]
 
-
 def _fmt_price(amount) -> str:
     try:
         return f"{int(amount):,}₫".replace(",", ".")
     except Exception:
         return str(amount)
-
 
 def _get_price(p: dict) -> int:
     for field in ("price", "minPrice", "salePrice"):
@@ -35,7 +33,6 @@ def _get_price(p: dict) -> int:
                 pass
     return 0
 
-
 STATUS_MAP = {
     "pending": "Chờ xác nhận ⏳",
     "confirmed": "Đã xác nhận ✅",
@@ -46,9 +43,6 @@ STATUS_MAP = {
     "return_requested": "Yêu cầu trả hàng 🔄",
     "returned": "Đã trả hàng 🔄",
 }
-
-
-# ── Greeting ──────────────────────────────────────────────────────────────────
 
 def handle_greeting() -> dict:
     return {
@@ -68,9 +62,6 @@ def handle_greeting() -> dict:
             {"label": "Khuyến mãi hôm nay", "type": "trigger_intent", "payload": "có khuyến mãi gì không"},
         ],
     }
-
-
-# ── Check order ───────────────────────────────────────────────────────────────
 
 async def handle_check_order(token: str | None) -> dict:
     if not token:
@@ -108,9 +99,6 @@ async def handle_check_order(token: str | None) -> dict:
         "actions": [{"label": "Xem tất cả đơn hàng", "type": "navigate", "payload": "/orders"}],
     }
 
-
-# ── Search product ────────────────────────────────────────────────────────────
-
 def _format_variants(variants: list) -> str:
     """Format danh sách variants thành text ngắn gọn."""
     if not variants:
@@ -125,7 +113,6 @@ def _format_variants(variants: list) -> str:
         status = "✅" if stock > 0 else "❌ hết hàng"
         lines.append(f"  {label}: {price} {status}")
     return "\n".join(lines)
-
 
 async def handle_search_product(query: str) -> dict:
     if not query or len(query.strip()) < 2:
@@ -144,7 +131,6 @@ async def handle_search_product(query: str) -> dict:
             "actions": [{"label": "Xem tất cả sản phẩm", "type": "navigate", "payload": "/products"}],
         }
 
-    # Nếu tìm được 1-2 kết quả → lấy chi tiết sản phẩm đầu tiên để hiển thị variants
     if len(products) <= 2:
         first = products[0]
         slug = first.get("slug", "")
@@ -173,7 +159,6 @@ async def handle_search_product(query: str) -> dict:
         actions.append({"label": "Xem tất cả sản phẩm", "type": "navigate", "payload": "/products"})
         return {"text": text, "actions": actions}
 
-    # Nhiều kết quả → liệt kê danh sách
     lines = [f"• {p.get('name', '')} — từ {_fmt_price(_get_price(p))}"
              for p in products[:4]]
     text = f"Tìm thấy {len(products)} sản phẩm cho '{query}':\n" + "\n".join(lines)
@@ -186,9 +171,6 @@ async def handle_search_product(query: str) -> dict:
             actions.append({"label": name[:25], "type": "navigate", "payload": f"/products/{slug}"})
     actions.append({"label": "Xem thêm kết quả", "type": "navigate", "payload": f"/search?q={query}"})
     return {"text": text, "actions": actions}
-
-
-# ── Product detail (khi user hỏi specs/màu/tồn kho cụ thể) ───────────────────
 
 async def handle_product_detail(query: str) -> dict:
     """Tìm sản phẩm rồi lấy chi tiết đầy đủ từ API."""
@@ -225,7 +207,6 @@ async def handle_product_detail(query: str) -> dict:
             text += f" ({first['reviewCount']} đánh giá)"
         text += "\n"
 
-    # Specs nổi bật
     spec_lines = []
     for key, label in [("ram", "RAM"), ("storage", "Bộ nhớ"), ("battery", "Pin"), ("screen", "Màn hình")]:
         val = specs.get(key)
@@ -234,7 +215,6 @@ async def handle_product_detail(query: str) -> dict:
     if spec_lines:
         text += "\nThông số:\n" + "\n".join(spec_lines)
 
-    # Variants với tồn kho
     variant_text = _format_variants(variants)
     if variant_text:
         text += f"\n\nPhiên bản & Tồn kho:\n{variant_text}"
@@ -249,9 +229,6 @@ async def handle_product_detail(query: str) -> dict:
         actions.append({"label": "Xem thêm kết quả", "type": "navigate", "payload": f"/search?q={query}"})
     return {"text": text, "actions": actions}
 
-
-# ── Price range ───────────────────────────────────────────────────────────────
-
 async def handle_price_range(
     min_price: int | None,
     max_price: int | None,
@@ -265,7 +242,6 @@ async def handle_price_range(
     if data:
         products = data.get("products") or data.get("data") or []
 
-    # Mô tả ngân sách
     if min_price and max_price:
         budget_text = f"từ {_fmt_price(min_price)} đến {_fmt_price(max_price)}"
     elif max_price:
@@ -301,7 +277,6 @@ async def handle_price_range(
         if slug:
             actions.append({"label": name[:25], "type": "navigate", "payload": f"/products/{slug}"})
 
-    # Link xem thêm với filter
     filter_url = "/products?"
     if brand:
         filter_url += f"brand={brand}&"
@@ -311,7 +286,6 @@ async def handle_price_range(
         filter_url += f"minPrice={min_price}&"
     actions.append({"label": "Xem thêm", "type": "navigate", "payload": filter_url.rstrip("&?")})
     return {"text": text, "actions": actions}
-
 
 async def handle_new_arrivals() -> dict:
     """Sản phẩm mới ra mắt — sort=newest (createdAt desc) trên điện thoại."""
@@ -336,11 +310,7 @@ async def handle_new_arrivals() -> dict:
     actions.append({"label": "Xem tất cả sản phẩm", "type": "navigate", "payload": "/products?sort=newest"})
     return {"text": text, "actions": actions}
 
-
-# ── Recommend product ─────────────────────────────────────────────────────────
-
 _BUDGET_WORDS = {"trieu", "tr", "k", "trăm", "nghin", "tam", "tầm"}
-
 
 async def handle_recommend_product(query: str | None) -> dict:
     if query and len(query.strip()) > 2:
@@ -351,9 +321,6 @@ async def handle_recommend_product(query: str | None) -> dict:
         if has_brand or has_model_num:
             return await handle_search_product(query)
 
-    # get_featured_products() xếp hạng theo "sold" trên toàn catalog — phụ kiện bán
-    # chạy (ốp lưng, sạc...) sẽ lẫn vào câu trả lời tư vấn mua điện thoại nếu không
-    # lọc product_type (đã verify bug này qua test thật ở handle_llm tương ứng).
     data = await get_products_filtered(product_type="phone", sort="popular", limit=4)
     products = []
     if data:
@@ -389,9 +356,6 @@ async def handle_recommend_product(query: str | None) -> dict:
     actions.append({"label": "Xem tất cả sản phẩm", "type": "navigate", "payload": "/products"})
     return {"text": text, "actions": actions}
 
-
-# ── Wallet ────────────────────────────────────────────────────────────────────
-
 async def handle_check_wallet(token: str | None) -> dict:
     if not token:
         return {
@@ -415,12 +379,8 @@ async def handle_check_wallet(token: str | None) -> dict:
         ],
     }
 
-
-# Khớp đúng admin.controller.js TIER_POINT_MULTIPLIER / client ProfilePage.jsx TIER_INFO —
-# không có constants file chung nên hardcode lại ở đây, phải sửa đồng bộ nếu đổi mốc.
 _TIER_LABEL = {"bronze": "Bronze", "silver": "Silver", "gold": "Gold", "platinum": "Platinum"}
 _TIER_MULTIPLIER = {"bronze": 1, "silver": 1.5, "gold": 2, "platinum": 3}
-
 
 async def handle_check_points(token: str | None) -> dict:
     """Điểm thưởng/hạng thành viên — trước đó hoàn toàn không có route nào, câu hỏi bị
@@ -455,13 +415,8 @@ async def handle_check_points(token: str | None) -> dict:
         ],
     }
 
-
-# ── Coupon ────────────────────────────────────────────────────────────────────
-
 async def handle_validate_coupon(coupon_code: str | None, token: str | None) -> dict:
     if not coupon_code:
-        # Không trích được mã cụ thể — người dùng đang hỏi CÓ mã gì, không phải kiểm tra
-        # 1 mã đã biết, nên liệt kê coupon thật từ GET /api/coupons thay vì hỏi lại.
         data = await get_active_coupons(token)
         coupons = (data.get("data") or []) if data else []
         if not coupons:
@@ -503,9 +458,6 @@ async def handle_validate_coupon(coupon_code: str | None, token: str | None) -> 
             "actions": [{"label": "Xem sản phẩm", "type": "navigate", "payload": "/products"}],
         }
 
-
-# ── Flash sale ────────────────────────────────────────────────────────────────
-
 async def handle_flash_sale() -> dict:
     data = await get_flash_sales()
     sales = []
@@ -539,9 +491,6 @@ async def handle_flash_sale() -> dict:
         "actions": [{"label": "Xem flash sale", "type": "navigate", "payload": "/"}],
     }
 
-
-# ── FAQ: Shipping ─────────────────────────────────────────────────────────────
-
 def handle_faq_shipping() -> dict:
     return {
         "text": (
@@ -557,9 +506,6 @@ def handle_faq_shipping() -> dict:
         ],
     }
 
-
-# ── FAQ: Warranty ─────────────────────────────────────────────────────────────
-
 def handle_faq_warranty() -> dict:
     return {
         "text": (
@@ -571,9 +517,6 @@ def handle_faq_warranty() -> dict:
         ),
         "actions": [{"label": "Xem chính sách đầy đủ", "type": "navigate", "payload": "/policy"}],
     }
-
-
-# ── FAQ: Payment ──────────────────────────────────────────────────────────────
 
 def handle_faq_payment() -> dict:
     return {
@@ -587,9 +530,6 @@ def handle_faq_payment() -> dict:
         ),
         "actions": [],
     }
-
-
-# ── Contact info ──────────────────────────────────────────────────────────────
 
 def handle_contact_info() -> dict:
     return {
@@ -606,9 +546,6 @@ def handle_contact_info() -> dict:
         ],
     }
 
-
-# ── Return product ────────────────────────────────────────────────────────────
-
 def handle_return_product() -> dict:
     return {
         "text": (
@@ -624,9 +561,6 @@ def handle_return_product() -> dict:
             {"label": "Chính sách đầy đủ", "type": "navigate", "payload": "/policy"},
         ],
     }
-
-
-# ── Cancel order ─────────────────────────────────────────────────────────────
 
 def handle_cancel_order() -> dict:
     """Chính sách hủy đơn — khớp đúng điều kiện thật ở order.controller.js cancelOrder():
@@ -645,9 +579,6 @@ def handle_cancel_order() -> dict:
         ],
     }
 
-
-# ── Goodbye ──────────────────────────────────────────────────────────────────
-
 def handle_goodbye() -> dict:
     return {
         "text": (
@@ -658,9 +589,6 @@ def handle_goodbye() -> dict:
             {"label": "Xem sản phẩm", "type": "navigate", "payload": "/products"},
         ],
     }
-
-
-# ── Fallback ──────────────────────────────────────────────────────────────────
 
 def handle_fallback() -> dict:
     return {

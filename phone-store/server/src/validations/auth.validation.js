@@ -43,8 +43,4 @@ const resetPassword = Joi.object({
   }),
 });
 
-const refreshToken = Joi.object({
-  refreshToken: Joi.string().required(),
-});
-
-module.exports = { register, login, verifyOTP, forgotPassword, resetPassword, refreshToken };
+module.exports = { register, login, verifyOTP, forgotPassword, resetPassword };

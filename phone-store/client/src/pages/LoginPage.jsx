@@ -36,8 +36,8 @@ export default function LoginPage() {
 
 
   const handleOAuthSuccess = (responseData) => {
-    const { user: u, accessToken, refreshToken } = responseData.data;
-    loginUser({ ...u, accessToken, refreshToken });
+    const { user: u, accessToken } = responseData.data;
+    loginUser({ ...u, accessToken });
     navigate(redirectTo, { replace: true });
   };
 
@@ -107,8 +107,8 @@ export default function LoginPage() {
     setLoading(true); setError('');
     try {
       const { data } = await login({ email: form.email, password: form.password });
-      const { user: u, accessToken, refreshToken } = data.data;
-      loginUser({ ...u, accessToken, refreshToken });
+      const { user: u, accessToken } = data.data;
+      loginUser({ ...u, accessToken });
       navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Email hoặc mật khẩu không đúng');
@@ -136,8 +136,8 @@ export default function LoginPage() {
     setLoading(true); setError('');
     try {
       const { data } = await verifyOTP({ email: pendingEmail, code: otpCode, type: 'verify_email' });
-      const { user: u, accessToken, refreshToken } = data.data;
-      loginUser({ ...u, accessToken, refreshToken });
+      const { user: u, accessToken } = data.data;
+      loginUser({ ...u, accessToken });
       navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'OTP không hợp lệ');

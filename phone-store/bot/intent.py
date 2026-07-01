@@ -2,18 +2,15 @@ import re
 import unicodedata
 from typing import Tuple
 
-
 def _normalize(text: str) -> str:
     """Lowercase + strip Vietnamese diacritics for accent-insensitive matching."""
     t = text.lower().replace('đ', 'd').replace('Đ', 'd')
     nfkd = unicodedata.normalize('NFKD', t)
     return ''.join(c for c in nfkd if not unicodedata.combining(c))
 
-
 def _kw_match(keyword: str, padded_norm: str) -> bool:
     """Whole-word match on normalized text."""
     return f" {_normalize(keyword)} " in padded_norm
-
 
 INTENTS = {
     "greeting": {
@@ -108,9 +105,6 @@ INTENTS = {
         "threshold": 0.08,
     },
     "check_points": {
-        # Tách riêng khỏi check_wallet — "còn bao nhiêu" của check_wallet trùng với câu hỏi
-        # điểm thưởng (vd "Điểm thưởng của tôi còn bao nhiêu") nên trước đây bị nhận nhầm
-        # thành hỏi số dư VÍ (sai hệ thống hoàn toàn) — đã verify bug này qua test thật.
         "keywords": [
             "điểm thưởng", "điểm tích lũy", "tích điểm", "tích lũy điểm",
             "đổi điểm", "bao nhiêu điểm", "điểm của tôi", "hạng thành viên",
@@ -200,7 +194,6 @@ BRANDS = [
     "realme", "pixel", "oneplus", "nokia", "motorola", "tecno",
 ]
 
-# Map normalized brand name → tên thật để gọi API
 BRAND_NAME_MAP = {
     "iphone": "apple",
     "apple": "apple",
@@ -217,24 +210,15 @@ BRAND_NAME_MAP = {
     "tecno": "tecno",
 }
 
-# Từ khóa danh mục phụ kiện (tiếng Việt, đã normalize) → category slug thật trên server.
-# Sản phẩm phụ kiện đặt tên thương hiệu tiếng Anh (vd "Anker Soundcore Q20i") nên tìm theo
-# tên sẽ không khớp khi user hỏi bằng từ danh mục chung ("tai nghe", "ốp lưng"...) — phải tra
-# qua category slug rồi gọi API filter theo category thay vì search theo tên.
 CATEGORY_KEYWORDS = [
     ("tai nghe", "tai-nghe"),
     ("sac khong day", "sac-khong-day"),
     ("sac nhanh", "sac-nhanh"),
-    # Không map "sạc dự phòng" (power bank) → "sac-nhanh": đây là 2 loại sản phẩm
-    # khác nhau (pin dự phòng vs sạc/cáp adapter) và PhoneStore không bán pin dự
-    # phòng — map nhầm sẽ khiến bot gợi ý sai sản phẩm. Để câu hỏi này rơi vào
-    # nhánh "không tìm thấy" (trung thực) thay vì trả lời nhầm.
     ("op lung", "op-lung"),
     ("bao da", "op-lung"),
     ("cap sac", "cap-sac"),
     ("day sac", "cap-sac"),
 ]
-
 
 def _extract_category(text: str) -> str | None:
     """Trả về category slug nếu câu hỏi chứa từ khóa danh mục phụ kiện đã biết."""
@@ -244,14 +228,10 @@ def _extract_category(text: str) -> str | None:
             return slug
     return None
 
-
 _GENERIC_CHARGER_RE = re.compile(r'\bsac\b')
 _GENERIC_ACCESSORY_RE = re.compile(r'\b(phu kien|sac)\b')
 
-# "sạc" chung (không rõ nhanh/không dây) ứng với nhiều category thật cùng lúc — tất cả
-# sản phẩm liên quan tới việc sạc máy (sạc nhanh, sạc không dây, cáp sạc).
 GENERIC_CHARGER_CATEGORIES = ["sac-nhanh", "sac-khong-day", "cap-sac"]
-
 
 def _is_generic_charger_query(text: str) -> bool:
     """True nếu câu hỏi nhắc tới "sạc" chung (vd "sạc điện thoại") nhưng KHÔNG khớp
@@ -262,14 +242,12 @@ def _is_generic_charger_query(text: str) -> bool:
     chỉ browse accessory chung sẽ trả về cả ốp lưng, tai nghe lẫn vào kết quả."""
     return bool(_GENERIC_CHARGER_RE.search(_normalize(text)))
 
-
 def _is_generic_accessory_query(text: str) -> bool:
     """True nếu câu hỏi nhắc tới phụ kiện chung (vd "phụ kiện điện thoại", "sạc điện
     thoại") nhưng KHÔNG khớp category cụ thể nào trong CATEGORY_KEYWORDS (tai nghe, sạc
     nhanh, sạc không dây, ốp lưng...) — gọi hàm này SAU khi _extract_category() đã trả về
     None để tránh "sạc nhanh"/"sạc không dây" bị bắt nhầm vào nhánh generic này."""
     return bool(_GENERIC_ACCESSORY_RE.search(_normalize(text)))
-
 
 def _extract_coupon_code(text: str) -> str | None:
     for trigger in ['mã', 'ma', 'code', 'voucher', 'coupon']:
@@ -280,33 +258,27 @@ def _extract_coupon_code(text: str) -> str | None:
     with_digit = [x for x in raw if any(c.isdigit() for c in x)]
     return (with_digit or raw or [None])[0]
 
-
 def _extract_price_range(text: str) -> tuple[int | None, int | None]:
     """Trích xuất khoảng giá từ câu hỏi. Trả về (min_price, max_price) tính bằng VND."""
     norm = _normalize(text)
 
-    # Pattern: "dưới X triệu", "dưới X tr"
     m = re.search(r'(?:duoi|tu|den)\s+(\d+(?:[.,]\d+)?)\s*(?:trieu|tr\b)', norm)
     if m:
         val = float(m.group(1).replace(',', '.')) * 1_000_000
         return (None, int(val))
 
-    # Pattern: "từ X đến Y triệu"
     m = re.search(r'tu\s+(\d+(?:[.,]\d+)?)\s*(?:den|toi)\s+(\d+(?:[.,]\d+)?)\s*(?:trieu|tr\b)', norm)
     if m:
         lo = float(m.group(1).replace(',', '.')) * 1_000_000
         hi = float(m.group(2).replace(',', '.')) * 1_000_000
         return (int(lo), int(hi))
 
-    # Pattern: "tầm X triệu", "khoảng X triệu", "X triệu"
     m = re.search(r'(?:tam|khoang|tầm|khoảng)?\s*(\d+(?:[.,]\d+)?)\s*(?:trieu|tr\b)', norm)
     if m:
         val = float(m.group(1).replace(',', '.')) * 1_000_000
-        # "tầm X triệu" → ±20%
         return (int(val * 0.8), int(val * 1.2))
 
     return (None, None)
-
 
 def _extract_brand(text: str) -> str | None:
     """Trích xuất tên brand từ text (trả về brand slug để gọi API)."""
@@ -315,7 +287,6 @@ def _extract_brand(text: str) -> str | None:
         if f" {brand} " in f" {norm} ":
             return BRAND_NAME_MAP.get(brand)
     return None
-
 
 def filter_exact_match(products: list[dict], query: str) -> list[dict]:
     """Nếu query khớp CHÍNH XÁC tên 1 sản phẩm (so sánh đã bỏ dấu, lowercase), chỉ giữ
@@ -328,8 +299,6 @@ def filter_exact_match(products: list[dict], query: str) -> list[dict]:
     exact = [p for p in products if _normalize(p.get("name", "")) == qn]
     return exact if exact else products
 
-
-# Noise patterns (normalized form) to strip from end of extracted query
 _NOISE_SUFFIX = re.compile(
     r'\s+(bao nhieu|gia bao nhieu|co khong|ban khong|con hang khong|het hang khong'
     r'|khong|nao|gi|co|duoc|ban|o dau|nhu the nao|thi sao|gia|nhat'
@@ -339,15 +308,7 @@ _NOISE_SUFFIX = re.compile(
     r'|vay|nhe|nha|the|di|thoi|a|ha)\s*$'
 )
 
-# "còn màu đen", "có màu xanh dương", "màu titan tự nhiên không" — tên màu CỤ THỂ (không
-# phải từ phiếm chỉ như "gì"/"nào" đã có trong _NOISE_SUFFIX) phải bị cắt khỏi cuối câu,
-# nếu không query tìm kiếm sẽ thành "iphone 15 con mau den" — không khớp substring tên sản
-# phẩm nào → search_products() trả về 0 kết quả → model mất hết context thật, BỊA ra tồn
-# kho/màu sắc (đã verify bug này qua test thật: hỏi "iPhone 15 còn màu đen không", máy thực
-# tế CÒN HÀNG màu đen nhưng bot trả lời "hết hàng"). Cắt từ "(con/co) mau" tới hết câu —
-# không giới hạn số từ vì có màu ghép nhiều từ ("titan tu nhien", "xanh duong").
 _COLOR_SUFFIX = re.compile(r'\s+(?:con\s+|co\s+)?mau\b.*$')
-
 
 def _strip_noise_suffix(s: str) -> str:
     """Áp dụng _COLOR_SUFFIX rồi _NOISE_SUFFIX lặp lại đến khi ổn định — vì câu có thể có
@@ -369,35 +330,26 @@ _SEARCH_STOPWORDS_NORM = [_normalize(sw) for sw in [
     "thông số", "còn hàng không", "còn không", "tồn kho",
 ]]
 
-
 def _extract_search_query(text: str) -> str:
     """Trả về query tìm kiếm sản phẩm từ câu người dùng.
     Giữ nguyên dấu tiếng Việt để gửi API, chỉ dùng normalized để matching."""
     norm = _normalize(text.lower())
 
-    # Ưu tiên brand + model — tìm vị trí brand trong norm, lấy slice từ text gốc
     for brand in BRANDS:
         if brand in norm:
             idx = norm.find(brand)
             raw_slice = text[idx:idx + 40].strip()
-            # Xóa trailing noise bằng normalized version của slice
-            # Phải xóa dấu câu cuối câu (?, !, ...) TRƯỚC khi match _NOISE_SUFFIX,
-            # vì regex đó yêu cầu noise phrase nằm sát cuối chuỗi (\s*$) — câu hỏi
-            # thực tế hầu như luôn kết thúc bằng "?" nên nếu không xóa trước, noise
-            # suffix (vd "giá bao nhiêu") sẽ không bị nhận diện và không bị xóa.
             norm_slice = _normalize(raw_slice)
             norm_slice = re.sub(r'[?!.,;:]+\s*$', '', norm_slice).strip()
             norm_clean = _strip_noise_suffix(norm_slice)
             norm_clean = re.sub(r'[?!.,;:]+$', '', norm_clean).strip()
             if not norm_clean:
                 return brand
-            # Lấy đúng số từ từ raw_slice — tránh kéo theo noise words
             n_words = len(norm_clean.split())
             result = ' '.join(raw_slice.split()[:n_words]).strip()
             result = re.sub(r'[?!.,;:]+$', '', result).strip()
             return result or brand
 
-    # Generic: xóa stopwords khỏi normalized, lấy phần còn lại
     q_norm = norm
     q_norm = re.sub(r'[?!.,;:]+\s*$', '', q_norm).strip()
     for sw in sorted(_SEARCH_STOPWORDS_NORM, key=len, reverse=True):
@@ -407,9 +359,7 @@ def _extract_search_query(text: str) -> str:
     q_norm = re.sub(r'[?!.,;:]+$', '', q_norm).strip()
     return q_norm if len(q_norm) > 2 else ""
 
-
 _COMPARE_SEP_RE = re.compile(r'\b(so voi|hoac|hay|voi|va|vs)\b')
-
 
 def _extract_compare_targets(text: str) -> list[str] | None:
     """Tách câu 'so sánh A với B' / 'A hay B' / 'A vs B' thành 2 query tìm kiếm RIÊNG.
@@ -428,7 +378,6 @@ def _extract_compare_targets(text: str) -> list[str] | None:
     if left_q and right_q:
         return [left_q, right_q]
     return None
-
 
 def detect_intent(text: str) -> Tuple[str, float, dict]:
     """Returns (intent_name, confidence_score, extras)."""

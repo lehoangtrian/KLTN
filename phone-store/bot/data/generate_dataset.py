@@ -28,8 +28,6 @@ except ImportError:
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/phonestore")
 OUTPUT_FILE = Path(__file__).parent / "train_real.jsonl"
 
-#  CHÚ Ý: phải khớp 100% với SYSTEM_PROMPT trong bot/llm.py — vì đó là prompt
-#  thực tế được gửi cho model lúc chạy production.
 SYSTEM_PROMPT = """Bạn là trợ lý AI của PhoneStore - cửa hàng điện thoại uy tín tại Việt Nam.
 
 Chính sách cửa hàng:
@@ -52,17 +50,14 @@ QUY TẮC QUAN TRỌNG VỀ GIÁ VÀ SẢN PHẨM:
 - Nếu mục "Thông tin tra cứu thực tế" CÓ LIỆT KÊ sản phẩm (dòng bắt đầu bằng "-"), nghĩa là sản phẩm đó CÓ SẴN — BẮT BUỘC phải nêu tên và giá đúng từ danh sách đó. TUYỆT ĐỐI KHÔNG nói "chưa có" hoặc "không có" trong trường hợp này.
 - Chỉ nói "PhoneStore hiện chưa có sản phẩm này" khi mục tra cứu thực tế TRỐNG hoặc không liệt kê sản phẩm nào."""
 
-# Phải khớp 100% với khối context trong bot/llm.py chat()
 CONTEXT_HEADER = "===THÔNG TIN TRA CỨU THỰC TẾ TỪ HỆ THỐNG (ưu tiên hơn kiến thức của bạn)===\n"
 CONTEXT_FOOTER = "\n===HẾT THÔNG TIN TRA CỨU==="
-
 
 def fmt(v) -> str:
     try:
         return f"{int(v):,}₫".replace(",", ".")
     except Exception:
         return str(v)
-
 
 def s(user: str, bot: str, context: str | None = None) -> dict:
     """Sinh 1 mẫu ChatML. Nếu context được truyền, chèn đúng định dạng
@@ -78,11 +73,6 @@ def s(user: str, bot: str, context: str | None = None) -> dict:
         )
     }
 
-
-# ══════════════════════════════════════════════════════════════════════
-# Helpers — format context giống main.py _format_products_detailed/...
-# ══════════════════════════════════════════════════════════════════════
-
 def format_products_context(products: list[dict]) -> str:
     """Giống main.py _format_products_detailed() — KHÔNG kèm variant detail."""
     if not products:
@@ -92,7 +82,6 @@ def format_products_context(products: list[dict]) -> str:
         rating_str = f" ⭐{p['rating']:.1f}" if p.get("rating") else ""
         lines.append(f"- {p['name']}: {fmt(p['price'])}{rating_str} | /products/{p['slug']}")
     return "\n".join(lines)
-
 
 def format_coupons_context(coupons: list[dict]) -> str:
     """Giống main.py _format_coupons() — coupons là list dict {code, type, value, minOrderValue}."""
@@ -106,7 +95,6 @@ def format_coupons_context(coupons: list[dict]) -> str:
         lines.append(f"- {c['code']}: Giảm {value_str}{min_str}")
     return "\n".join(lines)
 
-
 def format_product_with_variants_context(p: dict) -> str:
     """Giống main.py _format_products_detailed() khi có detail cho sp đầu tiên."""
     rating_str = f" ⭐{p['rating']:.1f}" if p.get("rating") else ""
@@ -118,7 +106,6 @@ def format_product_with_variants_context(p: dict) -> str:
             status = "còn hàng" if v.get("stock", 0) > 0 else "hết hàng"
             lines.append(f"    + {label}: {fmt(v['price'])} ({status})")
     return "\n".join(lines)
-
 
 def fetch_product_info(db) -> list[dict]:
     """Lấy product + variant thật từ MongoDB, dạng dict gọn để dùng trong nhiều generator."""
@@ -165,11 +152,6 @@ def fetch_product_info(db) -> list[dict]:
         })
     return info
 
-
-# ══════════════════════════════════════════════════════════════════════
-# Static intents — KHÔNG nhận tools_context lúc chạy thật, giữ nguyên
-# ══════════════════════════════════════════════════════════════════════
-
 def gen_greeting() -> list[dict]:
     GREETING_BOT = [
         "Xin chào! Mình là trợ lý AI của PhoneStore. Mình có thể giúp bạn:\n• Tìm sản phẩm & xem giá\n• Kiểm tra đơn hàng\n• Tư vấn chọn máy\n• Hỏi về chính sách giao hàng, bảo hành\n\nBạn cần hỗ trợ gì ạ?",
@@ -209,7 +191,6 @@ def gen_greeting() -> list[dict]:
     ]
     return [s(q, random.choice(GREETING_BOT)) for q in questions]
 
-
 def gen_goodbye() -> list[dict]:
     BOT = [
         "Cảm ơn bạn đã liên hệ PhoneStore! Chúc bạn một ngày tốt lành nhé!",
@@ -242,7 +223,6 @@ def gen_goodbye() -> list[dict]:
         "Xin cảm ơn ạ", "Dạ cảm ơn shop nhiều ạ",
     ]
     return [s(q, random.choice(BOT)) for q in questions]
-
 
 def gen_faq_shipping() -> list[dict]:
     ANSWERS = [
@@ -278,7 +258,6 @@ def gen_faq_shipping() -> list[dict]:
         "Hàng bị vỡ khi vận chuyển thì sao?", "Điện thoại giao có nguyên hộp không?",
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
-
 
 def gen_faq_warranty() -> list[dict]:
     ANSWERS = [
@@ -316,7 +295,6 @@ def gen_faq_warranty() -> list[dict]:
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
 
-
 def gen_faq_payment() -> list[dict]:
     ANSWERS = [
         "PhoneStore hỗ trợ nhiều hình thức thanh toán:\n• COD (trả khi nhận hàng)\n• Chuyển khoản ngân hàng (VietQR)\n• VNPay (thẻ ATM, Visa, Mastercard)\n• Ví điện tử PhoneStore\n• Trả góp 0% qua thẻ tín dụng",
@@ -353,7 +331,6 @@ def gen_faq_payment() -> list[dict]:
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
 
-
 def gen_contact_info() -> list[dict]:
     ANSWERS = [
         "Hotline PhoneStore: **1800 6789** (miễn phí, 8h-22h hàng ngày). Email: support@phonestore.vn. Bạn cũng có thể chat trực tiếp với nhân viên tư vấn tại website.",
@@ -385,7 +362,6 @@ def gen_contact_info() -> list[dict]:
         "Tôi muốn nói chuyện với người thật", "Gặp nhân viên tư vấn trực tiếp",
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
-
 
 def gen_return_product() -> list[dict]:
     ANSWERS = [
@@ -419,7 +395,6 @@ def gen_return_product() -> list[dict]:
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
 
-
 def gen_cancel_order() -> list[dict]:
     """Hỏi hủy đơn hàng — trước đó không có mẫu nào, câu hỏi rơi vào fallback (không trả
     lời được). Khớp đúng điều kiện thật ở order.controller.js cancelOrder(): chỉ hủy được
@@ -439,7 +414,6 @@ def gen_cancel_order() -> list[dict]:
         "Hủy đơn thanh toán bằng ví thì sao?", "Hủy đơn COD có sao không?",
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
-
 
 def gen_validate_coupon() -> list[dict]:
     COUPON_CODES = ["SALE10", "PHONE20", "DEAL50", "SUMMER15", "VIP30", "NEWUSER", "FLASH25", "HOT100K"]
@@ -479,7 +453,6 @@ def gen_validate_coupon() -> list[dict]:
 
     return samples
 
-
 def gen_coupon_list() -> list[dict]:
     """Hỏi 'hiện có mã giảm giá nào' — main.py._needs_live_data() trả về need='coupons',
     bot gọi GET /api/coupons thật và chèn context qua format_coupons_context(). Không sinh
@@ -504,8 +477,6 @@ def gen_coupon_list() -> list[dict]:
 
     samples = []
     for q in questions:
-        # ~1/3 mẫu mô phỏng lúc DB rỗng (đúng tình trạng thật hiện tại) — dạy model trả
-        # lời trung thực "chưa có mã" thay vì bịa, khi context không liệt kê mã nào.
         if random.random() < 0.35:
             coupons = []
         else:
@@ -523,7 +494,6 @@ def gen_coupon_list() -> list[dict]:
         samples.append(s(q, answer, context=context))
 
     return samples
-
 
 def gen_fallback() -> list[dict]:
     ANSWERS = [
@@ -545,13 +515,6 @@ def gen_fallback() -> list[dict]:
         "Bây giờ là mấy giờ?", "Hôm nay là thứ mấy?",
     ]
     return [s(q, random.choice(ANSWERS)) for q in questions]
-
-
-# ══════════════════════════════════════════════════════════════════════
-# Context-aware intents — bot/llm.py CHÈN tools_context lúc chạy thật
-# (xem main.py _needs_live_data: orders/wallet/flash_sales/price_range/search)
-# → dataset PHẢI có context block giống vậy để model học dùng đúng cách.
-# ══════════════════════════════════════════════════════════════════════
 
 def gen_product_samples(products_info: list[dict]) -> list[dict]:
     """Hỏi giá/tồn kho/màu/thông số/mua 1 sản phẩm cụ thể — luôn kèm context
@@ -591,8 +554,6 @@ def gen_product_samples(products_info: list[dict]) -> list[dict]:
             ], k=2):
                 samples.append(s(q, color_reply, context=context))
 
-        # Thông số — context không có specs chi tiết (RAM/pin), chỉ giá+variant,
-        # nên KHÔNG bịa số liệu, chỉ trỏ tới trang chi tiết.
         specs_reply = f"Bạn xem đầy đủ thông số kỹ thuật của {name} tại /products/{p['slug']} nhé. Giá từ {price_str}."
         for q in random.sample([
             f"Thông số kỹ thuật {name}?", f"{name} cấu hình thế nào?",
@@ -615,7 +576,6 @@ def gen_product_samples(products_info: list[dict]) -> list[dict]:
         ))
 
     return samples
-
 
 def gen_named_search_samples(products_info: list[dict]) -> list[dict]:
     """Tìm kiếm / ý định mua theo tên sản phẩm thật — kèm context."""
@@ -642,7 +602,6 @@ def gen_named_search_samples(products_info: list[dict]) -> list[dict]:
         ], k=3):
             samples.append(s(q, buy_reply, context=context))
     return samples
-
 
 def gen_price_range(products_info: list[dict]) -> list[dict]:
     """Hỏi máy tầm giá — lọc sản phẩm thật theo khoảng giá, kèm context khi có kết quả.
@@ -705,7 +664,6 @@ def gen_price_range(products_info: list[dict]) -> list[dict]:
 
     return samples
 
-
 def gen_new_arrivals(products_info: list[dict]) -> list[dict]:
     """Hỏi 'sản phẩm mới ra mắt/mới nhất' — main.py._needs_live_data() trả về
     need='new_arrivals', bot gọi get_products_filtered(sort="newest") thật. Context dùng
@@ -732,7 +690,6 @@ def gen_new_arrivals(products_info: list[dict]) -> list[dict]:
             samples.append(s(q, "Hiện chưa có thông tin sản phẩm mới. Bạn xem toàn bộ sản phẩm trên website nhé!"))
 
     return samples
-
 
 def gen_bestsellers(products_info: list[dict]) -> list[dict]:
     """Hỏi 'best seller/bán chạy' — main.py._needs_live_data() trả về need='bestsellers',
@@ -761,18 +718,12 @@ def gen_bestsellers(products_info: list[dict]) -> list[dict]:
 
     return samples
 
-
 def gen_search_product(products_info: list[dict]) -> list[dict]:
     """Hỏi tìm sản phẩm theo hãng/danh mục — kèm context nếu khớp được hãng trong DB."""
     ANSWERS_NO_DATA = [
         "Bạn thử dùng thanh tìm kiếm trên website hoặc vào trang Sản phẩm để lọc theo hãng và giá. Cần tư vấn thêm thì nói mình nghe!",
         "Mình có thể giúp bạn tìm! Bạn muốn tìm sản phẩm cụ thể nào hoặc hãng nào vậy?",
     ]
-    # CHÚ Ý: "tai nghe", "ốp lưng", "sạc nhanh", "sạc không dây", "cáp sạc" KHÔNG được
-    # đặt ở đây nữa — main.py giờ có _extract_category() tra category thật + RAG context
-    # (xem gen_category_accessory_samples), nên các từ này phải dùng dữ liệu thật, không
-    # phải câu trả lời chung chung — để cả 2 cùng tồn tại sẽ dạy model 2 hành vi mâu thuẫn
-    # cho cùng 1 từ khóa. "sạc dự phòng" vẫn ở đây vì PhoneStore thực sự không bán power bank.
     CATEGORIES_NO_DATA = ["điện thoại", "phụ kiện", "sạc dự phòng", "pin dự phòng"]
     BRAND_KEYWORDS = {
         "Apple": "iphone", "iPhone": "iphone", "Samsung": "samsung",
@@ -788,10 +739,6 @@ def gen_search_product(products_info: list[dict]) -> list[dict]:
 
     for brand_label, kw in BRAND_KEYWORDS.items():
         matched = [p for p in products_info if kw in p["name"].lower()][:4]
-        # "muốn mua + tên hãng chung" (không phải tên sản phẩm cụ thể) PHẢI có mẫu riêng —
-        # nếu không, model chỉ thấy "muốn mua" đi kèm tên sản phẩm cụ thể (xem
-        # gen_named_search_samples) và học nhầm rằng "muốn mua" luôn = chỉ nói về 1 sản
-        # phẩm, dù context thực tế có nhiều sản phẩm (đã verify bug này qua test thật).
         qs = [f"Có {brand_label} không?", f"Điện thoại {brand_label} nào đang có?",
               f"Xem {brand_label} đi", f"PhoneStore có {brand_label} không?",
               f"Muốn mua điện thoại {brand_label}", f"Tôi muốn mua {brand_label}",
@@ -815,10 +762,6 @@ def gen_search_product(products_info: list[dict]) -> list[dict]:
 
     return samples
 
-
-# Category slug thật trên server (xem bot/intent.py CATEGORY_KEYWORDS) → các cách hỏi
-# tiếng Việt tự nhiên tương ứng. Phải khớp đúng slug để gen_category_accessory_samples
-# group sản phẩm chính xác theo từng danh mục.
 ACCESSORY_CATEGORY_PHRASES = {
     "tai-nghe": ["tai nghe"],
     "sac-khong-day": ["sạc không dây", "đế sạc không dây"],
@@ -826,7 +769,6 @@ ACCESSORY_CATEGORY_PHRASES = {
     "op-lung": ["ốp lưng", "bao da", "case điện thoại"],
     "cap-sac": ["cáp sạc", "dây sạc"],
 }
-
 
 def gen_category_accessory_samples(products_info: list[dict]) -> list[dict]:
     """Hỏi mua phụ kiện theo TỪ KHÓA DANH MỤC (vd "tai nghe", "ốp lưng") — không phải
@@ -864,7 +806,6 @@ def gen_category_accessory_samples(products_info: list[dict]) -> list[dict]:
 
     return samples
 
-
 def gen_check_order_context() -> list[dict]:
     """Hỏi đơn hàng — kèm context giả lập giống _format_orders()."""
     questions = [
@@ -894,17 +835,14 @@ def gen_check_order_context() -> list[dict]:
         for q in random.sample(questions, k=4):
             samples.append(s(q, answer, context=context))
 
-    # Chưa có đơn hàng nào
     empty_context = "Bạn chưa có đơn hàng nào."
     for q in random.sample(questions, k=4):
         samples.append(s(q, "Bạn chưa có đơn hàng nào trên hệ thống. Bạn có thể tham khảo sản phẩm và đặt hàng ngay nhé!", context=empty_context))
 
-    # Chưa đăng nhập — KHÔNG có context (giống production khi !req.user_token)
     for q in random.sample(questions, k=8):
         samples.append(s(q, "Bạn cần đăng nhập để xem thông tin đơn hàng ạ."))
 
     return samples
-
 
 def gen_check_wallet_context() -> list[dict]:
     """Hỏi ví — kèm context giả lập giống dòng 'Số dư ví: X' trong main.py."""
@@ -925,12 +863,10 @@ def gen_check_wallet_context() -> list[dict]:
         for q in random.sample(questions, k=4):
             samples.append(s(q, answer, context=context))
 
-    # Chưa đăng nhập — không có context
     for q in random.sample(questions, k=6):
         samples.append(s(q, "Bạn cần đăng nhập để xem số dư ví ạ."))
 
     return samples
-
 
 def gen_check_points_context() -> list[dict]:
     """Hỏi điểm thưởng/hạng thành viên — kèm context giả lập giống dòng 'Điểm thưởng hiện
@@ -957,12 +893,10 @@ def gen_check_points_context() -> list[dict]:
         for q in random.sample(questions, k=4):
             samples.append(s(q, answer, context=context))
 
-    # Chưa đăng nhập — không có context
     for q in random.sample(questions, k=6):
         samples.append(s(q, "Bạn cần đăng nhập để xem điểm thưởng ạ."))
 
     return samples
-
 
 def gen_flash_sale_context() -> list[dict]:
     """Hỏi flash sale — kèm context giả lập giống _format_flash_sales()."""
@@ -993,12 +927,6 @@ def gen_flash_sale_context() -> list[dict]:
         samples.append(s(q, "Hiện không có flash sale nào đang chạy. Bạn theo dõi website để cập nhật khuyến mãi mới nhé!", context=no_sale_context))
 
     return samples
-
-
-# ══════════════════════════════════════════════════════════════════════
-# Tư vấn / so sánh / multi-turn — không nhận tools_context lúc chạy thật
-# (giữ nguyên logic cũ, chỉ đổi sang nhận products_info nếu cần tên)
-# ══════════════════════════════════════════════════════════════════════
 
 def gen_recommend() -> list[dict]:
     ANSWERS = [
@@ -1042,7 +970,6 @@ def gen_recommend() -> list[dict]:
             samples.append(s(q, random.choice(ANSWERS)))
     return samples
 
-
 def gen_product_advice(product_names: list[str]) -> list[dict]:
     """Hỏi tư vấn cụ thể về sản phẩm — sinh từ tên sản phẩm thật."""
     CAMERA_ANS = [
@@ -1082,7 +1009,6 @@ def gen_product_advice(product_names: list[str]) -> list[dict]:
             samples.append(s(q, random.choice(ans_list)))
     return samples
 
-
 def gen_product_pair_comparison(products_info: list[dict]) -> list[dict]:
     """So sánh 2 sản phẩm cụ thể từ DB — PHẢI kèm context thật (tên+giá cả 2 máy). Nếu
     không, model học thuộc câu trả lời chung chung kiểu "Cả hai đều là lựa chọn tốt..."
@@ -1113,7 +1039,6 @@ def gen_product_pair_comparison(products_info: list[dict]) -> list[dict]:
         samples.append(s(q, answer, context=context))
     return samples
 
-
 def gen_multi_turn_examples(product_names: list[str]) -> list[dict]:
     """Một số mẫu multi-turn để bot học cách xử lý context follow-up.
     KHÔNG sinh mẫu "X hay Y tốt hơn?" ở đây — gen_product_pair_comparison() đã làm đúng
@@ -1133,11 +1058,6 @@ def gen_multi_turn_examples(product_names: list[str]) -> list[dict]:
         ))
 
     return samples
-
-
-# ══════════════════════════════════════════════════════════════════════
-# Main
-# ══════════════════════════════════════════════════════════════════════
 
 def main():
     print(f"Kết nối MongoDB: {MONGO_URI}")
@@ -1195,7 +1115,6 @@ def main():
 
     random.shuffle(all_samples)
 
-    # Dedup by user message
     seen = set()
     deduped = []
     for sample in all_samples:
@@ -1218,7 +1137,6 @@ def main():
         print(f"  {name:20s}: {len(group)} mẫu")
     print(f"\n🚀 Dùng file này trong Cell 3 Colab thay train.jsonl. Target ≥ 1000 samples, ≥ 8 epochs.")
     client.close()
-
 
 if __name__ == "__main__":
     main()
